@@ -4,6 +4,10 @@
 
 All notable changes to this package are documented here.
 
+## 0.7.1 - 2026-12-04
+
+- Guide agents to verify an available bridge for the target Unity Editor, including Unity CLI with Unity Pipeline or Coplay MCP. If one bridge fails, try another configured route and check ticket status before retrying an uncertain operation.
+
 ## 0.7.0 - 2026-11-27
 
 - Add **Cancel Ticket** to each ticket in the Editor window. Canceling one ticket preserves the rest of the queue and notifies the next eligible session. Canceling an active ticket requires confirmation that its session has stopped using the Editor.

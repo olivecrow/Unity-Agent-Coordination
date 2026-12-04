@@ -33,7 +33,7 @@ Unity Package Manager에서 패키지 `.tgz`를 설치하거나, 이 폴더를 `
 
 ## AI 연결
 
-공개 C#/JSON 진입점은 `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`입니다. 프로젝트에 이미 있는 Unity bridge가 JSON을 전달하면 되며 특정 MCP provider는 필수가 아닙니다.
+공개 C#/JSON 진입점은 `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`입니다. Unity Pipeline을 사용하는 Unity CLI나 Coplay MCP 등 대상 Editor에 연결할 수 있는 브리지를 선택합니다. 한 경로가 실패하면 같은 Editor에 연결할 수 있는 다른 구성된 경로를 시도합니다. [에이전트와 브리지 설정](Documentation~/agent-setup.ko.md)을 참고하세요.
 
 선택형 Coplay 어댑터는 `manage_unity_agent_coordination`과 `get_unity_agent_coordination`을 제공합니다. Coplay `10.1.2` 이상 `11.0.0` 미만이 이미 설치된 경우에만 컴파일되며, 그 어댑터만 Coplay의 기존 JSON 의존성을 사용합니다. Core와 Editor에는 그 의존성이 없습니다.
 

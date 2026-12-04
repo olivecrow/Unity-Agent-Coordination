@@ -33,7 +33,7 @@ The package coordinates cooperating agents; it cannot detect conversation turn e
 
 ## AI transport
 
-The public C#/JSON entry point is `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`. Any existing Unity bridge can forward JSON to it. No particular MCP provider is required by the queue.
+The public C#/JSON entry point is `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`. Choose an available bridge for the target Editor, such as Unity CLI with Unity Pipeline or Coplay MCP. If one route fails, try another configured route for that Editor. See [agent and bridge setup](Documentation~/agent-setup.md).
 
 An optional Coplay adapter exposes `manage_unity_agent_coordination` and `get_unity_agent_coordination`. It compiles only when Coplay `10.1.2` through `10.x` is already installed. The adapter uses Coplay's existing JSON dependency; the Core and Editor assemblies do not depend on it.
 

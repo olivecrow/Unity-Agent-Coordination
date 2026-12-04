@@ -10,9 +10,18 @@
 
 패키지를 갱신한 뒤 생성된 프로젝트 스킬에 활성 턴 종료 전 정리 규칙이 포함되어 있는지 확인합니다. 사용자 수정 때문에 자동 갱신되지 않았다면 그 수정을 보존하면서 이 규칙을 해당 사본에 병합합니다.
 
-## 기존 Unity bridge 사용
+## 사용 가능한 Unity 브리지 선택
 
-대상 Editor 안에서 `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`을 호출할 수 있는 bridge를 사용합니다. 선택형 Coplay 10.1.2–10.x 어댑터는 `manage_unity_agent_coordination`을 노출합니다. 대기열이 MCP provider를 설치하거나 관리하지 않습니다.
+대상 Editor 안에서 `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`을 호출할 수 있는 브리지를 선택합니다. 대상 프로젝트나 Editor 인스턴스를 지정하고 `status` 요청으로 번호표 대기열이 반환되는지 확인합니다. 한 경로가 실패하면 같은 Editor에 연결할 수 있는 다른 구성된 경로를 시도합니다. 브리지를 바꿔도 세션 ID와 번호표 ID는 그대로 사용합니다. 명령 응답이 없거나 불명확하면 재시도 전에 `status`로 현재 상태를 확인합니다.
+
+- **Unity CLI와 Unity Pipeline**. `unity status --project-path <Unity-project-path>`로 연결을 확인합니다. `unity command --project-path <Unity-project-path> script eval`에 아래 C# 코드를 전달하면 대기열을 조회할 수 있습니다.
+
+  ```csharp
+  return Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter
+      .ExecuteJson("{\"action\":\"status\"}").ToJson();
+  ```
+
+- **Coplay MCP**. 선택형 Coplay 10.1.2–10.x 어댑터는 `manage_unity_agent_coordination`을 제공합니다. 대상 Editor 인스턴스를 선택하고 `{"action":"status"}`를 보냅니다. 다른 브리지도 같은 JSON을 라우터에 전달할 수 있습니다.
 
 다른 에이전트는 프로젝트 지침에서 [프로토콜](mcp-protocol.ko.md)을 연결하면 됩니다. 고유 세션 ID로 번호표를 발급하고 자기 차례를 기다린 뒤 현재 활성 대화 턴 안에서만 점유·사용합니다. finally/정리 단계에서 자신이 시작한 작업을 완료하거나 안전하게 중단한 뒤 사용 중인 번호표는 반납하고 대기 중인 번호표는 취소합니다. 턴을 끝내거나 사용자의 응답·확인·승인을 기다리려고 작업을 멈추기 전에 제거 여부까지 확인합니다. 실패하거나 같은 대화에서 작업을 계속할 예정이어도 같으며, 세션 ID는 유지할 수 있지만 재개 시 새 번호표를 발급받습니다. 정리 결과가 불명확하면 `status`로 확인하고 미해결 상태를 반납 완료로 보고하지 않습니다. 모든 참여자가 이 약속을 지켜야 합니다. 다른 bridge 명령을 가로채지는 않으며 패키지는 턴 종료나 사용자 입력 대기를 감지할 수 없습니다.
 
