@@ -4,6 +4,12 @@
 
 All notable changes to this package are documented here.
 
+## 0.8.0 - 2026-12-10
+
+- Migrate agents and custom bridges to `manage_unity_project_tickets` or `ExecuteProjectJson` so every queue command verifies `project_path` and fails closed with `project_mismatch` across multiple open Unity Editors. All public queue mutation paths require `project_path`; do not fall back to legacy v0.7.1 unchecked entry points (`manage_unity_agent_coordination` / `ExecuteJson`).
+- Resolve Windows project aliases and preserve Unicode whitespace in project identity. Resume interrupted skill updates, back up corrupt queue data on operator reset, and deliver turn notifications on long project paths.
+- Reorganize the bundled agent skill and protocol reference with linear step-by-step execution, bridge-agnostic Editor targeting guidance, complete `error_code` handling and JSON schemas, simplified full Editor save instructions (`File > Save` and open window saves), and hardened `wait_for_turn.ps1` (`Renamed` and `Created` watcher events).
+
 ## 0.7.1 - 2026-12-04
 
 - Guide agents to verify an available bridge for the target Unity Editor, including Unity CLI with Unity Pipeline or Coplay MCP. If one bridge fails, try another configured route and check ticket status before retrying an uncertain operation.

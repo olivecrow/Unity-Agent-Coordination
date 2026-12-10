@@ -1,49 +1,112 @@
 ---
 name: unity-agent-coordination
-description: Take a FIFO ticket before using or triggering this project's shared Unity Editor, acquire it in order, and return it within the current conversation turn before yielding to the user. Applies to live Editor inspection, import, compilation, tests, Play Mode, builds, serialized edits, and file writes that can trigger import in the open project. Project-local only; no prior work registration or version-control metadata is required. Do not activate for read-only filesystem work, documentation, planning, or edits in a checkout not open in Unity.
+description: Take a FIFO ticket before using or triggering this project's shared Unity Editor, acquire it in order, and return it within the current conversation turn before yielding to the user. Applies to live Editor inspection, import, compilation, tests, Play Mode, builds, serialized edits, and file writes that can trigger import in the open Unity project via Unity CLI, Unity MCP, or other Editor tools. Do not activate for read-only filesystem work, root documentation outside Unity asset folders, planning, or edits in a checkout not open in Unity.
 ---
 
 # Unity Agent Coordination
 
-Coordinate Editor use with one ticket queue in the current Unity project. The `com.olivecrow.unity-agent-coordination` package installs this skill in `.agents/skills/unity-agent-coordination`. If the package is missing from the target project, stop. Use the project-local skill and an already configured bridge.
+Coordinate shared Unity Editor access with one project-local FIFO ticket queue. The `com.olivecrow.unity-agent-coordination` package installs this skill into `.agents/skills/unity-agent-coordination`.
 
-## When to draw a ticket
+## Scope and pre-check
 
-Draw a ticket before the first operation that uses or can affect the live Editor: inspection, import/refresh, compilation, tests, Play Mode, builds, scene/prefab edits, or scripts/assets written in the project currently open in Unity. Read-only file inspection, documentation, planning, and file edits outside the live project need no ticket. Do not launch another Editor as a queue workaround.
+- **Package missing:** Verify `com.olivecrow.unity-agent-coordination` is still installed in the target project (for example in `Packages/manifest.json` / `Packages/packages-lock.json` or via a successful `status` check). If the package was removed from the project, do not run this ticket workflow; inform the user if an orphaned project-local skill remains.
 
-## Ticket lifetime: one active conversation turn
+| Situation | Ticket required? | Action |
+| --- | --- | --- |
+| Live Editor inspection, import/refresh, compilation, tests, Play Mode, builds, scene/prefab/serialized edits, or writing scripts/assets into the open Unity project | **Yes** | Follow the ticket workflow below before the first such operation |
+| Read-only filesystem inspection, planning, editing docs outside Unity asset folders (e.g., root `README.md`), or editing a checkout **not** currently open in Unity | **No** | Work normally without drawing a ticket |
+| Target project **is** open in Unity, but no bridge/tool can coordinate tickets with that Editor | **Blocked** | Stop Editor work (and do not write import-triggering files blindly into that project); report attempted routes and errors to the user |
 
-Hold a ticket only within the current active conversation turn. Return it as soon as the current Editor work finishes, and always clean up before ending the turn with a final response or suspending work to wait for the user's reply, confirmation, or approval. This applies even when the overall task is unfinished and will continue in the same conversation. Progress messages and tool waits while continuing the current work do not end the turn.
+## Hard rules
 
-The `session_id` may persist across turns; a ticket must not. On a later turn or Editor batch, enqueue a new ticket and wait in FIFO order again. If your own ticket was left over from an earlier turn, clean it up and verify removal before enqueueing again; do not reuse its ownership or queue position.
+- **One active conversation turn only:** Hold a ticket only within the current active conversation turn. Return it as soon as the current Editor work finishes, and **always** clean up before ending the turn with a final response or suspending work to wait for the user's reply, confirmation, or approval — even when the overall task will continue in the same conversation. Progress messages and tool waits while continuing the current work do not end the turn.
+- **`session_id` may persist; tickets must not:** When resuming Editor work in a later turn, enqueue a fresh ticket and wait in FIFO order again. Never reuse a leftover ticket's ownership or queue position from an earlier turn.
+- **Always pass `project_path` through project-checked entry points:** Pass the absolute target Unity project folder path as `project_path` on every ticket command via `Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter.ExecuteProjectJson(string)` or the optional Coplay MCP tool `manage_unity_project_tickets`.
+- **Never fall back to legacy unchecked entry points:** Do **not** call the legacy `manage_unity_agent_coordination` tool or `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`. On v0.7.1 and earlier, those entry points ignore `project_path`; when multiple Unity projects are open with mixed package versions, calling them can silently mutate the wrong project's queue.
+- **Never bypass the queue or touch internal files:** Never omit `project_path` or metadata fields to work around a stale schema, never silently drop a `notification_token`, never cancel another session's ticket or reset the queue, never launch a second Unity Editor as a workaround, and never read or write `Library/UnityAgentCoordination` directly.
+- **No automatic expiry:** Tickets survive compilation/domain reload and never expire automatically. The package cannot detect turn endings or user-input waits; the agent must clean up explicitly. Never use timeouts as permission to bypass ownership. Only the user can manually recover an abandoned queue in `Window > AI Agent Coordination`.
 
-## Required metadata before enqueue
+## Choose a bridge and target the right Editor
 
-**Look up the current session's metadata before every `enqueue`.** Check the runtime and session context, and use the host's available metadata lookup tools for any values you have yet to verify. Send all four fields: `program` for the host program, `model` for the actual running model, `reasoning_effort` for the selected reasoning level, and `session_name` for the actual conversation title.
+This package is bridge-agnostic and does not require a built-in MCP server or a specific MCP provider. Use any configured bridge or tool available in your environment that can identify the target Unity Editor, call `ExecuteProjectJson(string)` (or `manage_unity_project_tickets`), and perform the needed Editor operations safely.
 
-Use verified values as reported by the host. Never guess, use a task label or session ID as the title, or send blanks. Use the literal `Unknown` for a field only after checking the available sources and being unable to verify that value. If a lookup is available, use it even when the value is absent from the prompt. Do not enqueue until the lookup is complete and all four fields are populated.
+- **Unity CLI + Unity Pipeline (preferred when multiple Unity Editors may be open):** Every call is explicitly scoped by `--project-path`. Check connectivity with `unity status --project-path "<Unity-project-path>"`, and execute ticket JSON via `unity command --project-path "<Unity-project-path>" script eval` calling `Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter.ExecuteProjectJson(string)` and returning `.ToJson()`.
+- **Unity MCP servers (Coplay MCP or any other Unity MCP):**
+  - The package ships an optional Coplay MCP adapter exposing `manage_unity_project_tickets`.
+  - Other Unity MCP servers or custom bridges can forward the same JSON payload to `UnityAgentCoordinationCommandRouter.ExecuteProjectJson(string)` (for example via C# evaluation or a custom tool bridge).
+  - **Stale MCP schema fallback:** If a stale schema rejects `project_path`, any metadata field, or `notification_token`, call the custom-tool dispatcher (for Coplay, `execute_custom_tool` with `tool_name: "manage_unity_project_tickets"` and a `parameters` object — which still runs `ExecuteProjectJson` and fails closed with `project_mismatch` if routed to another Editor), switch to Unity CLI `--project-path`, or reconnect to refresh tool discovery.
+- **Targeting open Editors with available environment tools:**
+  - Bind or verify the target Editor on **every** Editor operation (reads, saves, edits, cleanup) using Unity CLI `--project-path`, a per-call instance selector, a dedicated connection, or available environment/desktop inspection tools (such as process/window inspection or computer use) to confirm which open Unity Editor corresponds to the target project and interact with it reliably.
+  - Avoid relying on a shared `set_active_instance` followed by separate operations when another open Editor could switch the active target between calls.
+- **Failover and mixed-version Editors:**
+  - If one bridge fails, returns `project_mismatch`, or hits another open Editor running v0.7.1 or earlier (where `ExecuteProjectJson` / `manage_unity_project_tickets` is unavailable), switch to another available bridge or targeting method for the intended Editor before reporting a blocker. Keep your `session_id` and any issued `ticket_id` when switching.
+  - If the **intended target project itself** only has v0.7.1 or earlier installed, stop and ask the user to upgrade `com.olivecrow.unity-agent-coordination` rather than falling back to legacy unchecked entry points.
+  - If a response is lost or ambiguous, reconcile with `status` (verifying `project_path`) before retrying.
+  - Only if **no** available bridge or environment tool can safely identify, coordinate tickets with, and access the target Editor, report the attempted routes and errors and stop Editor work.
 
-## Choose an available bridge
+## Required session metadata (before every `enqueue`)
 
-Select an available bridge for the intended Unity Editor and confirm it can return the ticket queue with a `status` request. Use the target project path or Editor instance to scope the request.
+Look up all four fields before every `enqueue`:
 
-- With Unity CLI and Unity Pipeline, check the connection using `unity status --project-path <Unity-project-path>`. Use `unity command --project-path <Unity-project-path> script eval` to call `Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter.ExecuteJson(string)` in that Editor and return `.ToJson()` on the result.
-- With Coplay MCP, select the target Editor instance and call `manage_unity_agent_coordination`. Another bridge can send the same command JSON to the router inside that Editor.
+- `program`: host program running this session
+- `model`: actual running model
+- `reasoning_effort`: selected reasoning level/effort
+- `session_name`: actual conversation title
 
-If one bridge cannot connect or run a required ticket command, try another configured bridge for the same Editor before reporting a blocker. Keep your `session_id` and any issued `ticket_id` when switching. If a command response was lost or ambiguous, reconcile with `status` before retrying. If no available bridge can coordinate tickets, report the attempted routes and errors and stop Editor work.
+Rules:
+- Check your runtime/session context and official host-provided metadata lookup tools or skills (even when a value is absent from the prompt). Do not scan arbitrary user profile files outside sanctioned host tools.
+- Send verified host-reported values. Never guess, send blanks, or substitute a task label or `session_id` for `session_name`.
+- Use the literal string `Unknown` **only** after checking available host sources and confirming the value cannot be verified.
+- Do not call `enqueue` until lookup is complete and all four fields are populated.
 
-## Ticket lifecycle
+## Ticket workflow
 
-1. Verify a bridge using the steps above. Create a unique `session_id` for this task and retain it throughout the ticket lifecycle.
-2. Complete the required metadata lookup, set up the optional listener as described in step 3, and call `enqueue` with `session_id`, a short `label`, and all four metadata fields. Save `ticket.ticket_id` and verify that the returned ticket contains all four submitted values before calling `acquire`. If the metadata differs, reconcile with `status` and clean up your incorrect ticket if it is still outstanding. Draw a replacement only after correcting the request or bridge, because an enqueue retry preserves the original ticket's metadata. If the replacement still differs, clean up, report the problem, and stop before using the Editor.
-3. Prefer the optional local notification channel if PowerShell 7 (`pwsh`) and a persistent shell tool session are available. Before enqueue, start `pwsh -NoProfile -File .agents/skills/unity-agent-coordination/scripts/wait_for_turn.ps1 -ProjectPath <Unity-project-path> -Timeout 120` as a persistent session. Use `pwsh` even on Windows; if it is unavailable or script execution is blocked, use the status fallback instead of changing execution policy. Read its first `ready` JSON line and supply `notification_token` on enqueue. If enqueue already shows your ticket as next, stop the watcher and acquire immediately. Otherwise, keep the watcher session alive and wait for its `turn` output; then call `status`, verify the ticket ID, and acquire only when it is next. A timeout, watcher exit, connection loss, or domain reload requires `status` reconciliation; retry with backoff if notification is unavailable. An enqueue retry preserves the original token, so cancel your waiting ticket before registering a replacement watcher. Notifications are best-effort hints, not ownership or guaranteed delivery. A finished agent turn cannot be woken by this channel.
-4. Poll `status` with backoff if the notification channel is unavailable, doing useful independent work while waiting. Do not use or trigger the Editor until `queue.next_ticket_id` equals your ticket and `acquire` succeeds with your session and ticket IDs. `not_your_turn` and `editor_busy` preserve your place while you continue working in this turn. If you end the turn or suspend work for user input, cancel your waiting ticket. Never cancel another session's ticket or reset its queue.
-5. While using the Editor, check that `queue.active_ticket_id` is still your ticket immediately before each batch of Editor operations or import-triggering writes. After acquiring the ticket and before starting the requested work, run Unity's normal Ctrl+S save command. Check open editor windows with their own save commands, such as Shader Graph, and save any pending changes there as well. Verify that the saves succeeded before starting the work. Use an available bridge for the requested Editor operations. The package does not run those operations for you.
-6. In a finally/cleanup step, finish or safely stop Editor operations you started. While you still own the active ticket, repeat the Ctrl+S save and window-specific save checks from step 5 before calling `release`. If a save fails, report the affected item and error to the user and still clean up the ticket. If you are still waiting, `cancel` your ticket. Do this on success, failure, abandonment, and before ending the turn or suspending work for user input. Do not acquire a waiting ticket just to return it.
-7. Check cleanup success and confirm your ticket is absent from the returned `queue.tickets`. If the response is missing, failed, or ambiguous, call `status` to reconcile before retrying cleanup of your own ticket. If cleanup remains impossible or unconfirmed, stop Editor use and report the `session_id`, `ticket_id`, and cleanup error to the user; do not claim the ticket was returned or the queue is free.
+Follow these steps in order:
 
-The package cannot detect conversation turn endings or user-input waits; the agent must perform this cleanup explicitly. Tickets survive compilation/domain reload and do not expire automatically. If the owner disappears, report the blocked queue. The user can cancel the individual ticket in the Editor window after confirming that the session has stopped using the Editor. Do not use timeouts as permission to bypass ownership or edit queue files.
+### 1. Verify bridge, target project, and leftover tickets
+- Send `status` with the absolute `project_path` through `ExecuteProjectJson` or `manage_unity_project_tickets`.
+- Confirm `success: true` and that the echoed `project_path` matches your target project (Windows paths are canonically normalized for slashes, case, and aliases; `success: true` confirms canonical equality).
+- Choose or reuse a **collision-resistant unique `session_id`** for this task/conversation (for example, your host session/conversation ID or a fresh UUID — never a generic constant like `task-a`). Retain it throughout the lifecycle.
+- Inspect `queue.tickets` for any leftover ticket belonging to your `session_id` from an earlier turn. If one exists, clean it up (`release` or `cancel` if `active`, `cancel` if `waiting`) and verify it is absent from `queue.tickets` before proceeding.
 
-The protocol has only `status`, `enqueue`, `acquire`, `release`, and `cancel`. Call the installed adapter (`manage_unity_agent_coordination` for Coplay) or a bridge to `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`. If a stale schema rejects any metadata field or `notification_token`, use the project-scoped custom-tool dispatcher (for Coplay, `execute_custom_tool` with `tool_name: manage_unity_agent_coordination` and a `parameters` object), or reconnect to refresh tool discovery. Do not omit metadata fields to work around a stale schema or silently drop a notification token. Queue state is internal to `Library/UnityAgentCoordination`; never read or write it directly.
+### 2. Look up session metadata
+- Complete the four-field lookup (`program`, `model`, `reasoning_effort`, `session_name`) and prepare a short task `label` (recommended; optional in the API).
 
-Read [references/mcp-protocol.md](references/mcp-protocol.md) when constructing an unfamiliar command or adapting a bridge.
+### 3. (Optional) Start the local turn-notification watcher
+- **Skip directly to Step 4 (and poll `status` in Step 5)** unless your environment provides **both** PowerShell 7 (`pwsh`) **and** a background/persistent shell session that lets you read the first stdout line while keeping the process running. Never run this script synchronously, or it will block until timeout before `enqueue`.
+- Start as a persistent/background session (use `pwsh` even on Windows; if `pwsh` is unavailable or script execution is blocked, fall back to `status` polling without changing execution policy):
+  ```powershell
+  pwsh -NoProfile -File "<Unity-project-path>/.agents/skills/unity-agent-coordination/scripts/wait_for_turn.ps1" -ProjectPath "<Unity-project-path>" -Timeout 120
+  ```
+- Read the first JSON line (`{"event":"ready","notification_token":"<32-hex>"}`) and save `notification_token` for Step 4.
+
+### 4. Enqueue and verify returned ticket
+- Call `enqueue` with `project_path`, `session_id`, `label`, all four metadata fields, and (if Step 3 ran) `notification_token`.
+- Save `ticket.ticket_id`. Verify that the returned `project_path` matches your target project and that `ticket` contains all four submitted metadata values before calling `acquire`.
+- **If metadata differs** (for example, a stale bridge dropped fields or an uncleaned leftover ticket existed for `session_id`): reconcile with `status`, clean up your incorrect ticket if still outstanding, fix the request or bridge (an `enqueue` retry preserves the original ticket's metadata), and draw one replacement. If the replacement still differs, clean up, report the problem, and stop before using the Editor.
+- If `queue.next_ticket_id` already equals your `ticket.ticket_id`, stop the optional watcher (if running) and proceed immediately to `acquire` in Step 5.
+
+### 5. Wait for your turn and `acquire`
+- **With watcher:** Keep the watcher running until it prints `{"event":"turn","ticket_id":"..."}` (or exits/times out). On `turn`, timeout, watcher exit, connection loss, or domain reload, reconcile with `status`. **Do not cancel your waiting ticket solely because the watcher timed out** — canceling loses your FIFO position; fall back to `status` polling with backoff instead. (If you explicitly need a replacement watcher token, cancel the waiting ticket first because `enqueue` retries preserve the original token.) Notifications are best-effort hints, not ownership, and cannot wake a finished agent turn.
+- **Without watcher (or after fallback):** Poll `status` with backoff (for example 5s → 10s → up to 30s). You may perform independent read-only or non-Unity-affecting work while waiting, but **never** write scripts/assets into the open Unity project before `acquire` succeeds.
+- Call `acquire` (`project_path`, `session_id`, `ticket_id`) **only when** `queue.next_ticket_id` equals your `ticket_id`.
+- Do not use or trigger the Editor until `acquire` returns `success: true`.
+- `not_your_turn` and `editor_busy` preserve your queue place while you remain in this turn. If the active ticket remains unchanged for an extended period or you must yield for user input, `cancel` your waiting ticket before yielding and report the blocked queue to the user.
+
+### 6. Work safely while owning the active ticket
+- **Pre-work save:** Immediately after `acquire` succeeds and before starting the requested work, perform a full Unity Editor save (`File > Save`, plus saving pending changes in open editor windows that have their own save commands such as Shader Graph) using the simplest method available in your environment. Verify the save succeeded before making changes. *(In Play Mode, Unity does not allow scene saving — skip scene save rather than exiting Play Mode unless the task requires it.)* The package does not perform saves for you.
+- **Re-verify ownership before each batch:** Immediately before each batch of Editor operations or import-triggering writes, check `status` and confirm `queue.active_ticket_id` still equals your `ticket_id`. **If it no longer matches** (for example, the user canceled the ticket in the Editor window), stop Editor operations immediately and report to the user instead of continuing.
+- Bind or verify the target Editor on every Editor operation (reads, saves, edits, cleanup).
+
+### 7. Clean up and verify removal (mandatory `finally`)
+Always execute cleanup on success, failure, abandonment, and before ending the turn or suspending work for user reply, confirmation, or approval:
+
+1. Finish or safely stop any Editor operations you started.
+2. **If your ticket is `active`:** While you still own it, repeat the full Editor save (`File > Save` and open window saves such as Shader Graph) using the simplest available method. If a save fails, record the affected item and error for the user and **still release the ticket**. Then call `release` (`project_path`, `session_id`, `ticket_id`).
+3. **If your ticket is still `waiting`:** Call `cancel` (`project_path`, `session_id`, `ticket_id`). Never `acquire` a waiting ticket just to return it.
+4. Stop any running watcher process.
+5. **Verify removal:** Confirm `success: true`, `project_path` matches your target project, and your `ticket_id` is absent from `queue.tickets`.
+6. **Reconcile uncertainty:** If the cleanup response is missing, failed, ambiguous, or returns `project_mismatch` or `ticket_not_found`, verify `project_path` and reconcile with `status` against the target Editor before retrying cleanup of your own ticket.
+7. **Report unresolved cleanup:** If cleanup remains impossible or unconfirmed, stop Editor use and report `session_id`, `ticket_id`, and the cleanup error to the user. Never claim the ticket was returned or the queue is free without confirmation.
+
+Read [references/mcp-protocol.md](references/mcp-protocol.md) for the command table, request/response JSON schemas, Unity CLI and MCP call examples, complete `error_code` handling, and watcher output specification.

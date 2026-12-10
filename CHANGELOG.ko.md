@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) | [한국어](CHANGELOG.ko.md)
 
+## 0.8.0 - 2026-12-10
+
+- 새 프로젝트 검증 진입점(`manage_unity_project_tickets`, `ExecuteProjectJson`)으로 전환해 여러 Unity Editor가 열려 있을 때도 모든 번호표 명령이 `project_path`를 검증하고 불일치 시 `project_mismatch`로 즉시 실패하도록 합니다. 모든 공개 큐 변경 경로가 `project_path`를 필수로 요구하며, v0.7.1 이하의 레거시 미검증 진입점(`manage_unity_agent_coordination`, `ExecuteJson`)으로 폴백하지 않습니다.
+- Windows 프로젝트 경로의 별칭과 유니코드 공백 처리를 수정했습니다. 중단된 스킬 갱신을 재시도하고, 손상된 큐를 수동 초기화할 때 원본을 보관하며, 긴 프로젝트 경로에서 차례 알림을 전달합니다.
+- 동봉 에이전트 스킬과 프로토콜 레퍼런스를 선형 실행 절차, 범용 브리지 및 환경 도구 기반 대상 지정, 전체 `error_code` 대응표·JSON 스키마, 단순화된 전체 저장 지침(`File > Save` 및 열린 창 저장) 중심으로 재구성하고, `wait_for_turn.ps1`이 `Renamed`와 `Created` 이벤트를 모두 감지하도록 보강했습니다.
+
 ## 0.7.1 - 2026-12-04
 
 - Unity Pipeline을 사용하는 Unity CLI나 Coplay MCP 등 대상 Unity Editor에 연결할 수 있는 브리지를 확인하도록 안내합니다. 한 경로가 실패하면 다른 구성된 경로를 시도하고, 번호표 명령의 결과가 불명확하면 현재 상태를 확인한 뒤 재시도합니다.

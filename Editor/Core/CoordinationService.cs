@@ -15,6 +15,8 @@ namespace Olivecrow.UnityAgentCoordination
             this.utcNow = utcNow ?? (() => DateTime.UtcNow);
         }
 
+        public string ProjectPath => store.ProjectPath;
+
         public QueueSnapshot GetStatus() => store.Read(Snapshot);
 
         public EditorTicket Enqueue(string sessionId, string label = null, string program = null, string model = null,
@@ -115,7 +117,7 @@ namespace Olivecrow.UnityAgentCoordination
                 EditorTicket next = snapshot.Tickets.FirstOrDefault(ticket => ticket.TicketId == snapshot.NextTicketId);
                 if (next == null || string.IsNullOrEmpty(next.NotificationToken)) return;
                 string path = NotificationPath(next.NotificationToken);
-                string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                string temporary = Path.Combine(Path.GetDirectoryName(path), Guid.NewGuid().ToString("N") + ".tmp");
                 try
                 {
                     File.WriteAllText(temporary, QueueJson.Serialize(new TicketNotification { TicketId = next.TicketId, Token = next.NotificationToken }));
@@ -143,7 +145,7 @@ namespace Olivecrow.UnityAgentCoordination
         // For an operator's explicit recovery action in the Editor window, not the AI protocol.
         public void ResetQueue()
         {
-            EditorTicket[] removed = store.Change(state => { var tickets = state.Tickets.ToArray(); state.Tickets.Clear(); return tickets; });
+            EditorTicket[] removed = store.Reset();
             foreach (EditorTicket ticket in removed) ClearNotification(ticket);
         }
 

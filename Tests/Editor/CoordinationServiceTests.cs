@@ -290,6 +290,40 @@ namespace Olivecrow.UnityAgentCoordination.Tests
         }
 
         [Test]
+        public void OperatorResetPreservesEachCorruptQueueAndAllowsFreshTickets()
+        {
+            service.Enqueue("first");
+            string dir = Path.GetDirectoryName(store.StatePath);
+            foreach (string corrupt in new[] { "{", "broken queue" })
+            {
+                File.WriteAllText(store.StatePath, corrupt);
+                Assert.That(Assert.Throws<CoordinationException>(() => service.GetStatus()).Code, Is.EqualTo("state_corrupt"));
+                service.ResetQueue();
+                Assert.That(service.GetStatus().Tickets, Is.Empty);
+                Assert.That(Directory.GetFiles(dir, "*.corrupt").Select(File.ReadAllText), Does.Contain(corrupt));
+                Assert.That(service.Enqueue("next").Number, Is.EqualTo(1));
+            }
+            Assert.That(Directory.GetFiles(dir, "*.corrupt"), Has.Length.EqualTo(2));
+        }
+
+        [Test]
+        public void LongProjectPathStillDeliversTheNextTicketNotification()
+        {
+            string folder = Path.Combine(root, new string('p', Math.Max(1, 174 - root.Length)));
+            using (var nestedStore = new CoordinationStore(folder))
+            {
+                var nested = new CoordinationService(nestedStore);
+                EditorTicket first = nested.Enqueue("first");
+                nested.Acquire("first", first.TicketId);
+                string token = Guid.NewGuid().ToString("N");
+                EditorTicket second = nested.Enqueue("second", notificationToken: token);
+                nested.Release("first", first.TicketId);
+                string signal = Path.Combine(Path.GetDirectoryName(nestedStore.StatePath), "notify-" + token + ".json");
+                Assert.That(File.ReadAllText(signal), Does.Contain(second.TicketId));
+            }
+        }
+
+        [Test]
         public void OperatorResetClearsAnAbandonedQueue()
         {
             EditorTicket a = service.Enqueue("a");

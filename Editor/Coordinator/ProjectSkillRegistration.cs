@@ -9,41 +9,32 @@ namespace Olivecrow.UnityAgentCoordination.Editor
     [InitializeOnLoad]
     internal static class ProjectSkillRegistration
     {
+        private static double nextInstallAttempt;
+        private static string lastInstallError;
+
         static ProjectSkillRegistration()
         {
             EditorApplication.update += InstallWhenAvailable;
             Events.registeringPackages += OnRegisteringPackages;
         }
 
-        private static string ProjectPath => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        private static string ProjectPath => Path.Combine(Application.dataPath, "..");
 
         private static void InstallWhenAvailable()
         {
+            if (EditorApplication.timeSinceStartup < nextInstallAttempt) return;
             PackageInfo package = PackageInfo.FindForAssembly(typeof(ProjectSkillRegistration).Assembly);
             if (package == null || package.name != ProjectSkillInstaller.PackageName) return;
-            EditorApplication.update -= InstallWhenAvailable;
-            Install();
-        }
-
-        private static void Install()
-        {
-            PackageInfo package = PackageInfo.FindForAssembly(typeof(ProjectSkillRegistration).Assembly);
-            if (package == null || package.name != ProjectSkillInstaller.PackageName)
-            {
-                return;
-            }
-
             try
             {
                 ProjectSkillInstaller.Install(ProjectPath, package.resolvedPath, Warn);
+                EditorApplication.update -= InstallWhenAvailable;
             }
-            catch (IOException exception)
+            catch (System.Exception exception) when (exception is IOException || exception is System.UnauthorizedAccessException)
             {
-                Warn(exception.Message);
-            }
-            catch (System.UnauthorizedAccessException exception)
-            {
-                Warn(exception.Message);
+                nextInstallAttempt = EditorApplication.timeSinceStartup + 30;
+                if (lastInstallError != exception.Message) Warn(exception.Message + " Retrying in 30 seconds.");
+                lastInstallError = exception.Message;
             }
         }
 

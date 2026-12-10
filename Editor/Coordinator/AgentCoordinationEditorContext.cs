@@ -9,8 +9,8 @@ namespace Olivecrow.UnityAgentCoordination.Editor
     {
         static AgentCoordinationEditorContext()
         {
-            ProjectPath = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            Store = new CoordinationStore(ProjectPath);
+            Store = new CoordinationStore(Path.Combine(Application.dataPath, ".."));
+            ProjectPath = Store.ProjectPath;
             Service = new CoordinationService(Store);
             AssemblyReloadEvents.beforeAssemblyReload += Store.Dispose;
         }

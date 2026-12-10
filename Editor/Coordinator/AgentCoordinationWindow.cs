@@ -26,7 +26,7 @@ namespace Olivecrow.UnityAgentCoordination.Editor
             using (new EditorGUI.DisabledScope(!AgentCoordinationEditorContext.IsReady))
             {
                 if (GUILayout.Button("Reset Abandoned Queue") && EditorUtility.DisplayDialog("Reset Editor Tickets",
-                    "This cancels every ticket, including the active ticket. Confirm that its session has stopped using the Editor first.", "Reset", "Cancel"))
+                    "This clears every ticket. Confirm that all sessions have stopped using the Editor. If the queue is corrupt, its original file will be backed up alongside tickets.json.", "Reset", "Cancel"))
                 {
                     try { AgentCoordinationEditorContext.Service.ResetQueue(); Refresh(); }
                     catch (Exception exception) { error = exception.Message; }

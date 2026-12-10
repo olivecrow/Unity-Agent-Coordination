@@ -1,59 +1,217 @@
 # Editor Ticket Protocol
 
-Each command runs in the target Unity Editor. The queue is scoped to its project folder. No prior registration, revision value, role, file scope, or third-party executable is required.
+Each command executes inside the target Unity Editor and operates on that project folder's FIFO queue. No prior work registration, revision value, role, file scope, VCS metadata, or external executable is required.
 
-## Lifetime: one active conversation turn
+## Core lifetime and safety rules
 
-A ticket may be held only within the current active conversation turn. Return it as soon as the current Editor work finishes, and always clean up before ending the turn with a final response or suspending work to wait for the user's reply, confirmation, or approval. An unfinished task or continuation in the same conversation does not justify retaining a ticket. Progress messages and tool waits while continuing the current work do not end the turn.
-
-Before yielding, finish or safely stop Editor operations you started, then `release` your active ticket or `cancel` your waiting ticket, including on failure. Do not acquire a waiting ticket just to return it. Verify cleanup success and that your ticket is absent from the returned `queue.tickets`. If the response is missing, failed, or ambiguous, use `status` to reconcile before retrying cleanup of your own ticket. If cleanup remains impossible or unconfirmed, stop Editor use and report the `session_id`, `ticket_id`, and cleanup error; do not claim the ticket was returned or the queue is free.
-
-The `session_id` may persist across turns; the ticket must not. When Editor work resumes, enqueue a fresh ticket and wait in FIFO order again. If your own ticket remains from an earlier turn, clean it up and verify removal before enqueueing again; do not reuse its ownership or queue position. The package cannot detect conversation turn endings or user-input waits, so the agent must perform this cleanup explicitly.
+- **Single active conversation turn:** Hold a ticket only within the current active conversation turn. Return it when the current Editor work finishes, and always clean up before ending the turn with a final response or suspending work for user reply, confirmation, or approval — even if the task continues in the same conversation. Progress messages and tool waits during active work do not end the turn.
+- **`session_id` vs. ticket lifetime:** Generate a collision-resistant unique `session_id` (e.g., host session/conversation ID or UUID — never a shared literal like `task-a`). A `session_id` may persist across turns, but a ticket must not. Clean up and verify removal of any leftover ticket from an earlier turn before enqueueing a fresh ticket.
+- **Cleanup and verification:** Before yielding, finish or safely stop Editor operations you started, perform a full Editor save (`File > Save` and open window saves such as Shader Graph) using the simplest available method while still owning an active ticket (skipping scene save in Play Mode), then `release` an `active` ticket or `cancel` a `waiting` ticket (never `acquire` a waiting ticket just to return it). Confirm `success: true`, matching `project_path`, and absence of your `ticket_id` from `queue.tickets`. Reconcile missing/ambiguous responses with `status` before retrying cleanup; if cleanup stays unconfirmed, stop Editor use and report `session_id`, `ticket_id`, and the error without claiming release.
+- **No automatic turn detection or expiry:** The package cannot detect turn endings or user-input waits, and tickets do not expire automatically. One session can hold at most one outstanding ticket; retrying `enqueue` returns that existing ticket with its original metadata and `notification_token`. At most one ticket is active at a time. Ticket `number` values are allocated under a cross-process mutex and determine FIFO order even when timestamps match.
 
 ## Commands
 
-| Action | Fields required by the API | Result |
+Every command must pass `project_path` as the absolute path to the target Unity project folder. The router normalizes `project_path` (including Windows slashes, casing, 8.3 aliases, and symlinks) and rejects mismatches (`project_mismatch`) or invalid/relative paths (`invalid_project_path`) before modifying any queue.
+
+| Action | API-required inputs | Additional inputs | Behavior |
+| --- | --- | --- | --- |
+| `status` | `project_path` | — | Return current normalized `project_path` and `queue` snapshot |
+| `enqueue` | `project_path`, `session_id` | **Agent-required:** `program`, `model`, `reasoning_effort`, `session_name`<br>**Recommended:** `label`<br>**Optional:** `notification_token` (32-hex) | Issue a new `waiting` ticket (or return the session's existing outstanding ticket unchanged) |
+| `acquire` | `project_path`, `session_id`, `ticket_id` | — | Transition your ticket to `active` when `queue.next_ticket_id == ticket_id` and the Editor is ready |
+| `release` | `project_path`, `session_id`, `ticket_id` | — | Remove your `active` ticket (`ticket.state: "released"`) and notify the next ticket |
+| `cancel` | `project_path`, `session_id`, `ticket_id` | — | Remove your `waiting` or `active` ticket (`ticket.state: "canceled"`) and notify the next ticket |
+
+### Session metadata on `enqueue`
+
+Before each `enqueue`, check your runtime/session context and official host-provided metadata lookup tools/skills (do not probe arbitrary local profile files) to verify `program`, `model`, `reasoning_effort`, and `session_name`. Send all four fields, using literal `Unknown` only for values that remain unverifiable after checking. Verify all four returned fields in `ticket` before calling `acquire`. For backward compatibility with older clients, the API still accepts omitted metadata fields and displays them as `Unknown` in the Editor window.
+
+## JSON request and response examples
+
+### Requests
+
+```json
+{"action":"status","project_path":"/abs/path/to/unity-project"}
+```
+
+```json
+{
+  "action": "enqueue",
+  "project_path": "/abs/path/to/unity-project",
+  "session_id": "session-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "label": "Inspect lobby scene",
+  "program": "Example Agent",
+  "model": "Example Model",
+  "reasoning_effort": "high",
+  "session_name": "Lobby scene review",
+  "notification_token": "0123456789abcdef0123456789abcdef"
+}
+```
+
+```json
+{"action":"acquire","project_path":"/abs/path/to/unity-project","session_id":"session-7c9e6679-7425-40de-944b-e07fc1f90ae7","ticket_id":"<returned-id>"}
+```
+
+```json
+{"action":"release","project_path":"/abs/path/to/unity-project","session_id":"session-7c9e6679-7425-40de-944b-e07fc1f90ae7","ticket_id":"<returned-id>"}
+```
+
+```json
+{"action":"cancel","project_path":"/abs/path/to/unity-project","session_id":"session-7c9e6679-7425-40de-944b-e07fc1f90ae7","ticket_id":"<returned-id>"}
+```
+
+### Success response shape
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "project_path": "/abs/path/to/unity-project",
+  "ticket": {
+    "ticket_id": "3f9a1b2c4d5e6f708192a3b4c5d6e7f8",
+    "number": 1,
+    "session_id": "session-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "label": "Inspect lobby scene",
+    "program": "Example Agent",
+    "model": "Example Model",
+    "reasoning_effort": "high",
+    "session_name": "Lobby scene review",
+    "notification_token": "0123456789abcdef0123456789abcdef",
+    "state": "waiting",
+    "issued_utc": "/Date(1760832000000)/"
+  },
+  "queue": {
+    "tickets": [
+      {
+        "ticket_id": "3f9a1b2c4d5e6f708192a3b4c5d6e7f8",
+        "number": 1,
+        "session_id": "session-7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "label": "Inspect lobby scene",
+        "program": "Example Agent",
+        "model": "Example Model",
+        "reasoning_effort": "high",
+        "session_name": "Lobby scene review",
+        "notification_token": "0123456789abcdef0123456789abcdef",
+        "state": "waiting",
+        "issued_utc": "/Date(1760832000000)/"
+      }
+    ],
+    "next_ticket_id": "3f9a1b2c4d5e6f708192a3b4c5d6e7f8"
+  }
+}
+```
+
+### Error response shape
+
+```json
+{
+  "success": false,
+  "error_code": "project_mismatch",
+  "message": "Target project mismatch: requested '/abs/path/to/project-a', but this Editor is '/abs/path/to/project-b'.",
+  "project_path": "/abs/path/to/project-b"
+}
+```
+
+### Omitted-field rules (`EmitDefaultValue = false`)
+
+- Every response (success and failure) echoes the responding Editor's normalized `project_path`.
+- On **error** (`success: false`), `queue` and `ticket` are omitted and `error_code` is present.
+- On **`status`**, `ticket` is omitted.
+- `queue.active_ticket_id` is omitted when no ticket is active.
+- `queue.next_ticket_id` is omitted whenever an active ticket exists or the queue is empty.
+- `ticket.notification_token` is omitted when not registered.
+- On `release` and `cancel`, `ticket.state` is `"released"` or `"canceled"` and the ticket is already absent from `queue.tickets`.
+
+## Error codes and agent actions
+
+| `error_code` | Meaning | Required agent action |
 | --- | --- | --- |
-| `status` | none | `queue.tickets`, `queue.active_ticket_id`, `queue.next_ticket_id` |
-| `enqueue` | `session_id` | `ticket` with `ticket_id`, `number`, and `state`; optional `label`, `program`, `model`, `reasoning_effort`, and `session_name`; optional `notification_token` |
-| `acquire` | `session_id`, `ticket_id` | Own the Editor only after success |
-| `release` | `session_id`, `ticket_id` | Return an active ticket and unblock the next one |
-| `cancel` | `session_id`, `ticket_id` | Remove your waiting ticket before yielding, or your own abandoned ticket |
+| `project_mismatch` | Another open Unity Editor answered; queue was untouched | Check echoed `project_path` and re-target the intended Editor (e.g., Unity CLI `--project-path`, another MCP/bridge, or environment/window inspection) |
+| `invalid_project_path` | `project_path` is relative, blank, or invalid on this OS | Pass a valid absolute path to the target Unity project folder |
+| `missing_parameter` | Required `action`, `project_path`, `session_id`, or `ticket_id` missing | Fix the request parameters and retry |
+| `parameters_required` / `invalid_json` / `unknown_action` | Malformed command JSON or invalid `action` | Fix JSON serialization or use `status`, `enqueue`, `acquire`, `release`, or `cancel` |
+| `not_your_turn` | An earlier ticket is ahead in FIFO order (queue place preserved) | Keep waiting during this turn; `cancel` before yielding to the user |
+| `editor_busy` | Another ticket is `active`, OR Editor is compiling, importing, building, or transitioning Play Mode (queue place preserved) | Keep waiting during this turn and retry after `status` shows your ticket is next and Editor is ready; `cancel` before yielding |
+| `ticket_not_active` | Called `release` on a `waiting` ticket | Call `cancel` instead of `release` |
+| `ticket_not_found` | Ticket is no longer in the queue (already cleaned up or canceled by operator) | Reconcile with `status`; stop Editor operations if your active ticket disappeared externally |
+| `not_ticket_owner` | `session_id` does not match the ticket's owner | Never manipulate another session's ticket; verify your `session_id` and `ticket_id` via `status` |
+| `invalid_notification` | `notification_token` is not 32 hex characters | Regenerate via `wait_for_turn.ps1` or omit and use `status` polling |
+| `notification_in_use` | Token is already registered by another ticket | Start a fresh watcher (new GUID token) or fall back to `status` polling |
+| `queue_busy` | Cross-process storage mutex timed out (15s) | Transient contention — retry with backoff and reconcile with `status` |
+| `state_corrupt` | `tickets.json` is unreadable or failed invariant checks (fail-closed) | Do **not** retry mutations or edit queue files; stop and ask the user to inspect/reset via `Window > AI Agent Coordination` |
+| `storage_error` | Filesystem I/O or permission error accessing `Library/UnityAgentCoordination` | Stop Editor work and report the error to the user |
+| `queue_full` | Ticket sequence counter exhausted | Stop and report to the user (requires operator queue reset) |
 
-Before each `enqueue`, agents must check the current runtime and session context and use available host lookups to verify the program, actual model, reasoning effort, and conversation title. Send all four fields, using `Unknown` only for values that remain unverifiable after checking. Verify the returned values before acquiring. The API accepts missing fields for compatibility with older clients and queues, and the Editor displays them as `Unknown`. A retry returns the original ticket with its original metadata.
+## Bridge and transport entry points
 
-Example request with illustrative metadata.
+This protocol is bridge-agnostic and does not require built-in MCP or a specific MCP provider. Forward JSON commands to `Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter.ExecuteProjectJson(string)` inside the target Editor and return `.ToJson()`.
 
-```json
-{"action":"enqueue","session_id":"task-a","label":"Inspect scene","program":"Example Agent","model":"Example Model","reasoning_effort":"high","session_name":"Lobby scene review"}
+### Unity CLI + Unity Pipeline (recommended when multiple Editors are open)
+
+Every call is explicitly scoped with `--project-path`:
+
+```bash
+unity status --project-path "<Unity-project-path>"
 ```
 
-Optional notification: before enqueue, start `pwsh -NoProfile -File .agents/skills/unity-agent-coordination/scripts/wait_for_turn.ps1 -ProjectPath <Unity-project-path> -Timeout 120` in a persistent shell session. Use PowerShell 7 (`pwsh`) on Windows as well; if unavailable or blocked, use the status fallback without changing execution policy. Include the `notification_token` from its first `ready` JSON line in `enqueue`. If enqueue already shows your ticket as next, stop the watcher and acquire immediately. Otherwise, a `turn` event indicates that the queue may be ready; call `status` and `acquire` as usual. The file watcher needs read access to the project's Library folder. On timeout, interruption, domain reload, or failure, reconcile with `status`; cancel your waiting ticket before starting a replacement watcher because enqueue retries retain the original token. This best-effort channel cannot restart an agent whose turn has ended; polling remains available.
+Pass the following C# body to `unity command --project-path "<Unity-project-path>" script eval` (populate the relevant fields for `enqueue`, `acquire`, `release`, or `cancel`):
 
-Save the returned `ticket.ticket_id`. Poll `status` with backoff. Only when `queue.next_ticket_id` matches your ticket, send:
-
-```json
-{"action":"acquire","session_id":"task-a","ticket_id":"<returned-id>"}
+```csharp
+var command = new Olivecrow.UnityAgentCoordination.CoordinationCommand
+{
+    Action = "status",
+    ProjectPath = @"<Unity-project-path>"
+};
+string json = Olivecrow.UnityAgentCoordination.QueueJson.Serialize(command);
+return Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter
+    .ExecuteProjectJson(json).ToJson();
 ```
 
-After success, perform the current Editor work through the project's existing bridge, then return the active ticket in cleanup, including after a failed operation and before ending the turn or waiting for user input:
+### Unity MCP servers (Coplay MCP and other Unity MCP bridges)
 
-```json
-{"action":"release","session_id":"task-a","ticket_id":"<returned-id>"}
+- **Coplay MCP (optional bundled adapter):** Call `manage_unity_project_tickets` with `project_path` and the command fields.
+- **Stale Coplay MCP schema fallback:** If tool discovery rejects `project_path`, metadata fields, or `notification_token`, call `execute_custom_tool` (still project-checked by `ExecuteProjectJson`), switch to Unity CLI `--project-path`, or reconnect:
+  ```json
+  {
+    "tool_name": "manage_unity_project_tickets",
+    "parameters": {
+      "action": "status",
+      "project_path": "/abs/path/to/unity-project"
+    }
+  }
+  ```
+- **Other Unity MCP servers or custom bridges:** Invoke `Olivecrow.UnityAgentCoordination.Editor.UnityAgentCoordinationCommandRouter.ExecuteProjectJson(string)` via the bridge's C# evaluation or custom command runner and return `.ToJson()`.
+
+### Forbidden legacy fallbacks (v0.7.1 and earlier)
+
+Do **not** fall back to the legacy Coplay tool `manage_unity_agent_coordination` or `UnityAgentCoordinationCommandRouter.ExecuteJson(string)`. When multiple Unity projects are open with mixed package versions, an Editor running v0.7.1 or earlier ignores `project_path` on those legacy entry points and silently mutates the wrong project's queue. In current builds, all public mutation paths enforce `project_path`, and `ExecuteProjectJson` / `manage_unity_project_tickets` fail closed at method/tool lookup time against older Editors. If the intended target project itself runs v0.7.1 or earlier, ask the user to upgrade the package.
+
+### Targeting open Editors on every Editor operation
+
+For every Editor operation (reads, saves, edits, cleanup), bind or verify the target Editor using Unity CLI `--project-path`, a per-call instance selector, a dedicated connection, or available environment/desktop inspection tools (such as process/window inspection or computer use) to identify the right open project reliably. Avoid relying on a shared `set_active_instance` call followed by separate operations when another Editor may switch targets between calls.
+
+## Optional local notification watcher (`wait_for_turn.ps1`)
+
+Only use the watcher if your environment has **both** PowerShell 7 (`pwsh`) **and** a background/persistent shell session that lets you read the first stdout line while keeping the process running. Never execute it synchronously.
+
+```powershell
+pwsh -NoProfile -File "<Unity-project-path>/.agents/skills/unity-agent-coordination/scripts/wait_for_turn.ps1" -ProjectPath "<Unity-project-path>" -Timeout 120
 ```
 
-If the turn ends or work pauses for user input while the ticket is still waiting, cancel it instead:
+- Use `pwsh` even on Windows; if unavailable or blocked, fall back to `status` polling without changing execution policy.
+- Requires read access to `<Unity-project-path>/Library`.
+- If `enqueue` already shows `queue.next_ticket_id == ticket.ticket_id`, stop the watcher and `acquire` immediately.
+- **Do not cancel a waiting ticket solely because the watcher timed out** — canceling loses your FIFO spot. Reconcile with `status` and continue with `status` polling (only cancel first if you intentionally want to re-enqueue with a replacement token, since `enqueue` retries preserve the original token).
+- Notifications are best-effort hints, not ownership, and cannot restart an agent whose turn has ended.
 
-```json
-{"action":"cancel","session_id":"task-a","ticket_id":"<returned-id>"}
-```
+| Watcher stdout JSON | Exit code | Meaning / Next step |
+| --- | --- | --- |
+| `{"event":"ready","notification_token":"<32-hex>"}` | *(running)* | Pass `notification_token` in `enqueue`; keep process alive while waiting |
+| `{"event":"turn","ticket_id":"<id>"}` | `0` | Queue may be ready for you — call `status`, verify `next_ticket_id`, then `acquire` |
+| `{"event":"timeout"}` | `2` | Timeout reached — reconcile with `status` and switch to polling with backoff (keep ticket) |
+| Error / unexpected exit | non-zero (e.g. `1`) | Watcher stopped — reconcile with `status` and fall back to polling with backoff |
 
-Responses contain `success`, `message`, optional `error_code`, and on success a `queue` and optional `ticket`. `next_ticket_id` is omitted while an active ticket exists. `not_your_turn` and `editor_busy` mean keep waiting while continuing this turn; cancel a waiting ticket before yielding to the user. `not_ticket_owner` forbids manipulating another session's ticket. Failed acquisition does not remove or reorder a ticket. During the same turn, the owning session can retry `acquire` on its active ticket safely.
+## Readiness, persistence, and operator recovery
 
-One session can hold one outstanding ticket. Retrying `enqueue` returns that ticket; this retry behavior is not permission to retain it across turns. After release/cancel, enqueue issues a new one. Ticket numbers are allocated under the storage lock and determine FIFO order even when timestamps match. At most one ticket is active. There is no automatic expiration, heartbeat, compilation runner, test runner, or separate validation queue.
-
-The Unity router refuses a new acquisition while compiling, importing, building, or transitioning Play Mode. Stable Play Mode is allowed. The queue survives domain reload; it does not automatically return an active ticket during compilation.
-
-An adapter forwards JSON to `UnityAgentCoordinationCommandRouter.ExecuteJson(string)` and preserves its result. The Core protocol can also be called through `CoordinationProtocol.ExecuteJson(json, service, editorReady)`. Adapters must not edit queue files directly. Other bridge commands are not intercepted: agents must honor ownership before every batch of Editor operations.
-
-If a session disappears, its ticket stays in place. In the Editor window, the user can remove one ticket with **Cancel Ticket** or clear the queue with **Reset Abandoned Queue**. Before canceling any active ticket, confirm that its session has stopped using the Editor. Both recovery actions are outside the AI protocol. Corrupt queue files fail closed instead of silently discarding ownership.
+- **Editor readiness:** The Unity router refuses a **new** `acquire` (`editor_busy`) while compiling, importing/updating assets, building a player, or transitioning Play Mode. Stable Play Mode is allowed. Failed acquisition never removes or reorders a ticket. During the same turn, the owning session can safely retry `acquire` on its already-active ticket.
+- **Domain reload:** Queue state persists in `Library/UnityAgentCoordination/tickets.json` across compilation and domain reloads; an active ticket is never automatically released during compilation. Never read or write files inside `Library/UnityAgentCoordination` directly.
+- **Operator recovery (outside the AI protocol):** If a session disappears, its ticket remains in place. In `Window > AI Agent Coordination`, the user can remove one ticket with **Cancel Ticket** (after confirming an active ticket's session has stopped using the Editor) or clear the queue with **Reset Abandoned Queue**. Corrupt queue files fail closed instead of discarding ownership; a confirmed operator reset backs up unreadable queue contents to a unique `*.corrupt` file beside `tickets.json`.

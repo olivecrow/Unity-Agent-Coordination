@@ -15,8 +15,8 @@ namespace Olivecrow.UnityAgentCoordination
         public CoordinationStore(string projectPath)
         {
             if (string.IsNullOrWhiteSpace(projectPath)) throw new ArgumentException("A project folder is required.", nameof(projectPath));
-            ProjectPath = Path.GetFullPath(projectPath);
-            StatePath = Path.Combine(ProjectPath, "Library", "UnityAgentCoordination", "tickets.json");
+            ProjectPath = ProjectIdentity.NormalizePath(projectPath);
+            StatePath = Path.Combine(ProjectIdentity.ForFileIO(ProjectPath), "Library", "UnityAgentCoordination", "tickets.json");
             mutex = new Mutex(false, ProjectIdentity.LockName(ProjectPath));
         }
 
@@ -33,6 +33,26 @@ namespace Olivecrow.UnityAgentCoordination
                 T result = change(state);
                 Save(state);
                 return result;
+            });
+        }
+
+        internal EditorTicket[] Reset()
+        {
+            return Locked(() =>
+            {
+                CoordinationState state;
+                try { state = Load(); }
+                catch (CoordinationException exception) when (exception.Code == "state_corrupt")
+                {
+                    string backup = Path.Combine(Path.GetDirectoryName(StatePath), Guid.NewGuid().ToString("N") + ".corrupt");
+                    Save(new CoordinationState(), backup);
+                    return Array.Empty<EditorTicket>();
+                }
+
+                EditorTicket[] removed = state.Tickets.ToArray();
+                state.Tickets.Clear();
+                Save(state);
+                return removed;
             });
         }
 
@@ -64,7 +84,7 @@ namespace Olivecrow.UnityAgentCoordination
             return state;
         }
 
-        private void Save(CoordinationState state)
+        private void Save(CoordinationState state, string backup = null)
         {
             string directory = Path.GetDirectoryName(StatePath);
             Directory.CreateDirectory(directory);
@@ -77,7 +97,7 @@ namespace Olivecrow.UnityAgentCoordination
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(true);
                 }
-                if (File.Exists(StatePath)) File.Replace(temporary, StatePath, null);
+                if (File.Exists(StatePath)) File.Replace(temporary, StatePath, backup);
                 else File.Move(temporary, StatePath);
             }
             finally

@@ -1,4 +1,4 @@
 interface:
   display_name: "Unity Agent Coordination"
   short_description: "Take turns using Unity Editor with FIFO tickets"
-  default_prompt: "Use $unity-agent-coordination to look up and submit the current program, model, reasoning level, and conversation title before drawing a Unity Editor ticket. Verify the recorded metadata before acquiring and verify ticket removal before yielding."
+  default_prompt: "Use $unity-agent-coordination to verify the target Unity project_path via project-checked entry points (never legacy unchecked tools), look up and submit program, model, reasoning_effort, and session_name before drawing a FIFO ticket, and hold the ticket only within the current active turn. Target the intended Editor on every operation, run a full Editor save (File > Save and open window saves) before and after work, and verify ticket removal before yielding."

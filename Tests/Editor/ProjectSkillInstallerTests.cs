@@ -73,6 +73,44 @@ namespace Olivecrow.UnityAgentCoordination.Tests
         }
 
         [Test]
+        public void UpdateRecoversAnAlreadyCopiedOwnedFileFromAnOlderInstaller()
+        {
+            Assert.That(Install(), Is.True);
+            string source = Path.Combine(package, "Skills~", ProjectSkillInstaller.SkillName);
+            File.WriteAllText(Path.Combine(source, "SKILL.md"), "already copied");
+            File.WriteAllText(Path.Combine(target, "SKILL.md"), "already copied");
+            File.WriteAllText(Path.Combine(source, "agents/openai.yaml"), "still pending");
+            Assert.That(Install(), Is.True);
+            Assert.That(File.ReadAllText(Path.Combine(target, "agents/openai.yaml")), Is.EqualTo("still pending"));
+            Assert.That(ProjectSkillInstaller.Remove(project, null), Is.True);
+        }
+
+        [Test]
+        public void InterruptedUpdateCanResumeWithAnotherPackageVersionAndPreservesUserEdits()
+        {
+            Assert.That(Install(), Is.True);
+            string source = Path.Combine(package, "Skills~", ProjectSkillInstaller.SkillName);
+            string first = Path.Combine(target, ProjectSkillInstaller.Files[0]);
+            string second = Path.Combine(target, ProjectSkillInstaller.Files[1]);
+            File.WriteAllText(Path.Combine(source, ProjectSkillInstaller.Files[0]), "version two");
+            File.WriteAllText(Path.Combine(source, ProjectSkillInstaller.Files[1]), "version two");
+            File.Delete(second);
+            Directory.CreateDirectory(second); // Force the second replacement to fail on every platform.
+            Assert.Catch<IOException>(() => Install());
+            Assert.That(File.ReadAllText(first), Is.EqualTo("version two"));
+            Directory.Delete(second);
+            File.WriteAllText(Path.Combine(source, ProjectSkillInstaller.Files[0]), "version three");
+            File.WriteAllText(first, "user edit during retry");
+            Assert.That(Install(), Is.False);
+            Assert.That(File.ReadAllText(first), Is.EqualTo("user edit during retry"));
+            File.WriteAllText(first, "version two");
+            Assert.That(Install(), Is.True);
+            Assert.That(File.ReadAllText(first), Is.EqualTo("version three"));
+            Assert.That(File.ReadAllText(second), Is.EqualTo("version two"));
+            Assert.That(ProjectSkillInstaller.Remove(project, null), Is.True);
+        }
+
+        [Test]
         public void PreviousThreeFileOwnershipRecordUpgradesWithoutOverwritingUserScript()
         {
             Assert.That(Install(), Is.True);
