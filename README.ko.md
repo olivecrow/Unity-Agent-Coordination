@@ -8,7 +8,13 @@ AI가 Unity Editor를 순서대로 사용하기 위한 번호표 도구입니다
 
 Core와 Editor 어셈블리는 Unity와 기본 .NET API를 사용하며, Windows에서는 운영체제의 디렉터리 API로 프로젝트를 식별합니다. 필수 UPM 의존성, 외부 실행 파일, 버전 관리 메타데이터, 별도 작업 등록이 없습니다. Git·Unity Version Control·버전 관리를 사용하지 않는 프로젝트 모두 같은 방식으로 동작합니다.
 
-Unity Package Manager에서 패키지 `.tgz`를 설치하거나, 이 폴더를 `Packages/com.olivecrow.unity-agent-coordination`에 복사한 뒤 다음 항목을 선언합니다.
+Unity Package Manager에서 Git URL(`Packages/manifest.json`)로 설치하거나 [GitHub Releases](https://github.com/olivecrow/Unity-Agent-Coordination/releases)의 패키지 `.tgz`를 설치하거나, 이 폴더를 `Packages/com.olivecrow.unity-agent-coordination`에 복사해 선언합니다.
+
+```json
+"com.olivecrow.unity-agent-coordination": "https://github.com/olivecrow/Unity-Agent-Coordination.git#v0.8.0"
+```
+
+로컬 패키지로 설치하는 경우:
 
 ```json
 "com.olivecrow.unity-agent-coordination": "file:com.olivecrow.unity-agent-coordination"

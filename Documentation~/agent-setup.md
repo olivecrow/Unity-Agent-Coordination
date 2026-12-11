@@ -8,7 +8,7 @@ After package import and compilation, Editor initialization copies `Skills~/unit
 
 Remove a previous global copy only after confirming the project-local skill exists. Review and commit or ignore generated project-local files according to the project's normal workflow. This administrative choice does not affect ticket ownership.
 
-After updating, verify that the generated skill names `manage_unity_project_tickets` and `ExecuteProjectJson`, forbids falling back to legacy v0.7.1 entry points, and covers Editor targeting, full Editor saves (`File > Save`), and single-turn ticket cleanup. Merge these instructions if local customizations prevented an update.
+After updating, verify that the generated skill names `manage_unity_project_tickets` and `ExecuteProjectJson`, forbids falling back to legacy v0.7.1 entry points, and covers Editor targeting, full Editor saves (`File > Save`), single-turn ticket cleanup, and best-effort update checks against `https://github.com/olivecrow/Unity-Agent-Coordination.git` (asking the user before updating). Merge these instructions if local customizations prevented an update.
 
 ## Choose an available Unity bridge
 

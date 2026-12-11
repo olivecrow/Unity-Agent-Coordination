@@ -8,7 +8,13 @@ A FIFO ticket queue for AI access to one Unity Editor: draw a ticket, wait for y
 
 The Core and Editor assemblies use Unity, built-in .NET APIs and Windows directory APIs for project identification on Windows. There are no required UPM dependencies, external executables, version-control metadata, or separate work-registration steps. Git, Unity Version Control, and projects without version control use the same ticket flow.
 
-Install a package `.tgz` through Unity Package Manager, or copy this folder to `Packages/com.olivecrow.unity-agent-coordination` and declare:
+Install from a Git URL in Unity Package Manager (`Packages/manifest.json`), install a release `.tgz` from [GitHub Releases](https://github.com/olivecrow/Unity-Agent-Coordination/releases), or copy this folder to `Packages/com.olivecrow.unity-agent-coordination`:
+
+```json
+"com.olivecrow.unity-agent-coordination": "https://github.com/olivecrow/Unity-Agent-Coordination.git#v0.8.0"
+```
+
+Or as a local embedded package:
 
 ```json
 "com.olivecrow.unity-agent-coordination": "file:com.olivecrow.unity-agent-coordination"

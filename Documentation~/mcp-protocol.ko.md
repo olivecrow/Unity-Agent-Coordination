@@ -215,3 +215,9 @@ pwsh -NoProfile -File "<Unity-project-path>/.agents/skills/unity-agent-coordinat
 - **Editor 준비 상태:** Unity 라우터는 컴파일·에셋 import/갱신·플레이어 빌드·Play Mode 전환 중에 **새 `acquire`**를 거절(`editor_busy`)합니다. 안정된 Play Mode에서는 점유할 수 있습니다. 점유 실패는 번호표를 삭제하거나 순서를 바꾸지 않으며, 같은 턴 안에서 소유 세션이 이미 `active`인 자기 번호표에 `acquire`를 재시도하는 것은 안전합니다.
 - **도메인 재로드:** 대기열 상태는 `Library/UnityAgentCoordination/tickets.json`에 보존되어 컴파일과 domain reload를 지나도 유지되며, 컴파일 때문에 활성 번호표가 자동 반납되지 않습니다. `Library/UnityAgentCoordination` 내부 파일을 직접 읽거나 쓰지 마세요.
 - **운영자 복구 (AI 프로토콜 외부):** 세션이 사라져도 번호표는 유지됩니다. 사용자는 `Window > AI Agent Coordination`에서 **Cancel Ticket**으로 번호표 하나를 취소하거나(활성 번호표는 해당 세션의 Editor 사용 종료 확인 후), **Reset Abandoned Queue**로 대기열 전체를 초기화할 수 있습니다. 손상된 상태 파일은 소유권을 조용히 폐기하지 않고 오류로 중단하며, 확인된 초기화 시 원본을 `tickets.json` 옆의 고유한 `*.corrupt` 파일에 백업합니다.
+
+## 패키지 저장소 및 업데이트 확인
+
+- **Git URL:** `https://github.com/olivecrow/Unity-Agent-Coordination.git` (UPM 태그 형식: `https://github.com/olivecrow/Unity-Agent-Coordination.git#v<version>`)
+- **릴리즈:** `https://github.com/olivecrow/Unity-Agent-Coordination/releases`
+- **업데이트 안내 (선택적·비차단):** 네트워크/Git 접근이 가능할 때 대화당 1회 정도 설치된 `com.olivecrow.unity-agent-coordination` 버전과 최신 `vX.Y.Z` 태그(예: `git ls-remote --tags --refs https://github.com/olivecrow/Unity-Agent-Coordination.git`)를 비교할 수 있습니다. 새 버전이 있으면 현재 버전과 최신 버전을 알리고 업데이트 의향을 사용자에게 물어봅니다. 사용자 동의 없이 자동 업데이트하거나, 확인 실패로 작업을 막거나, `active`/`waiting` 번호표를 보유한 채로 질문을 위해 멈추지 마세요.

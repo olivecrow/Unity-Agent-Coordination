@@ -8,7 +8,7 @@
 
 기존 전역본은 프로젝트 스킬이 생성된 것을 확인한 뒤 정리합니다. 생성 파일의 커밋/ignore 여부는 프로젝트의 일반 운영 방식으로 정하며 번호표 소유권과는 무관합니다.
 
-패키지 갱신 후 생성된 스킬에 `manage_unity_project_tickets`와 `ExecuteProjectJson`, 레거시 v0.7.1 진입점 폴백 금지, Editor 대상 지정, 전체 저장(`File > Save`), 단일 턴 정리 지침이 포함됐는지 확인합니다. 사용자 수정 때문에 갱신되지 않았다면 해당 수정과 새 지침을 병합합니다.
+패키지 갱신 후 생성된 스킬에 `manage_unity_project_tickets`와 `ExecuteProjectJson`, 레거시 v0.7.1 진입점 폴백 금지, Editor 대상 지정, 전체 저장(`File > Save`), 단일 턴 정리, 그리고 `https://github.com/olivecrow/Unity-Agent-Coordination.git` 기준 새 버전 확인 및 업데이트 의향 질문 지침이 포함됐는지 확인합니다. 사용자 수정 때문에 갱신되지 않았다면 해당 수정과 새 지침을 병합합니다.
 
 ## 사용 가능한 Unity 브리지 선택
 

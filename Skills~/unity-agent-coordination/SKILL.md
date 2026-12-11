@@ -17,6 +17,13 @@ Coordinate shared Unity Editor access with one project-local FIFO ticket queue. 
 | Read-only filesystem inspection, planning, editing docs outside Unity asset folders (e.g., root `README.md`), or editing a checkout **not** currently open in Unity | **No** | Work normally without drawing a ticket |
 | Target project **is** open in Unity, but no bridge/tool can coordinate tickets with that Editor | **Blocked** | Stop Editor work (and do not write import-triggering files blindly into that project); report attempted routes and errors to the user |
 
+## Package updates
+
+- **Repository Git URL:** `https://github.com/olivecrow/Unity-Agent-Coordination.git`
+- **Releases:** `https://github.com/olivecrow/Unity-Agent-Coordination/releases`
+- **Best-effort check (once per conversation, non-blocking):** When shell or network access is available, compare the project's installed `com.olivecrow.unity-agent-coordination` version (from `Packages/packages-lock.json`, `Packages/manifest.json`, or the installed package's `package.json`) against the latest `vX.Y.Z` release tag (for example via `git ls-remote --tags --refs https://github.com/olivecrow/Unity-Agent-Coordination.git` or GitHub Releases). If the check fails or the environment is offline/sandboxed, skip it silently and continue normal work.
+- **Ask the user — never auto-update:** If a newer version is available, inform the user of the installed vs. latest version along with the Git URL (`https://github.com/olivecrow/Unity-Agent-Coordination.git#v<version>`) or Releases page, and ask whether they want to update. Never pause to ask while holding an `active` or `waiting` ticket (ask before drawing a ticket, or after cleaning up your ticket at the end of the turn), and do not ask repeatedly if the user already declined in this conversation.
+
 ## Hard rules
 
 - **One active conversation turn only:** Hold a ticket only within the current active conversation turn. Return it as soon as the current Editor work finishes, and **always** clean up before ending the turn with a final response or suspending work to wait for the user's reply, confirmation, or approval — even when the overall task will continue in the same conversation. Progress messages and tool waits while continuing the current work do not end the turn.
@@ -40,7 +47,7 @@ This package is bridge-agnostic and does not require a built-in MCP server or a 
   - Avoid relying on a shared `set_active_instance` followed by separate operations when another open Editor could switch the active target between calls.
 - **Failover and mixed-version Editors:**
   - If one bridge fails, returns `project_mismatch`, or hits another open Editor running v0.7.1 or earlier (where `ExecuteProjectJson` / `manage_unity_project_tickets` is unavailable), switch to another available bridge or targeting method for the intended Editor before reporting a blocker. Keep your `session_id` and any issued `ticket_id` when switching.
-  - If the **intended target project itself** only has v0.7.1 or earlier installed, stop and ask the user to upgrade `com.olivecrow.unity-agent-coordination` rather than falling back to legacy unchecked entry points.
+  - If the **intended target project itself** only has v0.7.1 or earlier installed, stop and ask the user whether to upgrade `com.olivecrow.unity-agent-coordination` (`https://github.com/olivecrow/Unity-Agent-Coordination.git`) rather than falling back to legacy unchecked entry points.
   - If a response is lost or ambiguous, reconcile with `status` (verifying `project_path`) before retrying.
   - Only if **no** available bridge or environment tool can safely identify, coordinate tickets with, and access the target Editor, report the attempted routes and errors and stop Editor work.
 

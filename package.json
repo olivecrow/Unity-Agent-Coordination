@@ -17,6 +17,10 @@
     "automation",
     "coordination"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/olivecrow/Unity-Agent-Coordination.git"
+  },
   "documentationUrl": "https://github.com/olivecrow/Unity-Agent-Coordination/blob/main/Documentation~/index.md",
   "changelogUrl": "https://github.com/olivecrow/Unity-Agent-Coordination/blob/main/CHANGELOG.md",
   "licensesUrl": "https://github.com/olivecrow/Unity-Agent-Coordination/blob/main/LICENSE.md"
