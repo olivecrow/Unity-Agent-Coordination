@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) | [한국어](CHANGELOG.ko.md)
 
+## 0.9.0 - 2026-12-12
+
+- `Window > AI Agent Coordination` 창에 설치된 패키지 버전을 표시하고 GitHub Releases에서 최신 안정 버전을 비동기 확인해, 업데이트가 있을 때만 버전 옆에 영문 안내(`Update available (vX.Y.Z)`)와 **Update** 버튼을 표시합니다. SemVer 및 GitHub 릴리즈 파싱 단위 테스트(`PackageUpdateCheckerTests`)를 추가했습니다.
+- `package.json`, 동봉 스킬, 프로토콜 문서, README에 저장소 Git URL을 추가하고, 에이전트가 대화당 1회 비차단 방식으로 새 버전을 확인해 사용자에게 업데이트 의향을 묻도록 지침을 추가했습니다.
+- 워처·폴링 대기 중 모두 유휴 시간을 낭비하지 말고 독립 작업을 진행하도록 대기 지침을 강화하고, 번호표 작업 내용(`label`)을 사용자와 대화 중인 언어로 작성하도록 지침과 MCP 파라미터 설명을 보강했습니다.
+
 ## 0.8.0 - 2026-12-10
 
 - 새 프로젝트 검증 진입점(`manage_unity_project_tickets`, `ExecuteProjectJson`)으로 전환해 여러 Unity Editor가 열려 있을 때도 모든 번호표 명령이 `project_path`를 검증하고 불일치 시 `project_mismatch`로 즉시 실패하도록 합니다. 모든 공개 큐 변경 경로가 `project_path`를 필수로 요구하며, v0.7.1 이하의 레거시 미검증 진입점(`manage_unity_agent_coordination`, `ExecuteJson`)으로 폴백하지 않습니다.

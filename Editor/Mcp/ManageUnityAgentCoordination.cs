@@ -23,7 +23,7 @@ namespace Olivecrow.UnityAgentCoordination.CoplayMcp
             [ToolParameter("Absolute path to the target Unity project folder. Required on every call so shared multi-Editor MCP sessions fail closed instead of routing tickets to another open Editor.")] public string project_path { get; set; }
             [ToolParameter("Unique ID for this AI work session; required except for status. May persist across turns, but tickets must be released or canceled before yielding to the user.", Required = false)] public string session_id { get; set; }
             [ToolParameter("Ticket returned by enqueue for the current turn; required for acquire, release, or cancel. Enqueue a fresh ticket when resuming in a later turn.", Required = false)] public string ticket_id { get; set; }
-            [ToolParameter("Optional short task description for enqueue.", Required = false)] public string label { get; set; }
+            [ToolParameter("Optional short task description for enqueue. Write it in the same language you are using to converse with the user.", Required = false)] public string label { get; set; }
             [ToolParameter("Required on enqueue for agents. Verify the host program running this session. Use Unknown only after checking available sources.", Required = false)] public string program { get; set; }
             [ToolParameter("Required on enqueue for agents. Look up the actual running model. Use Unknown only after checking available sources.", Required = false)] public string model { get; set; }
             [ToolParameter("Required on enqueue for agents. Look up the current reasoning effort or level. Use Unknown only after checking available sources.", Required = false)] public string reasoning_effort { get; set; }

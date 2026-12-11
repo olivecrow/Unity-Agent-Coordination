@@ -11,7 +11,7 @@ The Core and Editor assemblies use Unity, built-in .NET APIs and Windows directo
 Install from a Git URL in Unity Package Manager (`Packages/manifest.json`), install a release `.tgz` from [GitHub Releases](https://github.com/olivecrow/Unity-Agent-Coordination/releases), or copy this folder to `Packages/com.olivecrow.unity-agent-coordination`:
 
 ```json
-"com.olivecrow.unity-agent-coordination": "https://github.com/olivecrow/Unity-Agent-Coordination.git#v0.8.0"
+"com.olivecrow.unity-agent-coordination": "https://github.com/olivecrow/Unity-Agent-Coordination.git#v0.9.0"
 ```
 
 Or as a local embedded package:

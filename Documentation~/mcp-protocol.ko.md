@@ -17,14 +17,14 @@
 | 명령 | API 필수 입력 | 추가 입력 | 동작 |
 | --- | --- | --- | --- |
 | `status` | `project_path` | — | 정규화된 `project_path`와 현재 `queue` 스냅샷 반환 |
-| `enqueue` | `project_path`, `session_id` | **에이전트 필수:** `program`, `model`, `reasoning_effort`, `session_name`<br>**권장:** `label`<br>**선택:** `notification_token` (32자리 16진수) | 새 `waiting` 번호표 발급(또는 해당 세션의 기존 미반납 번호표를 변경 없이 반환) |
+| `enqueue` | `project_path`, `session_id` | **에이전트 필수:** `program`, `model`, `reasoning_effort`, `session_name`<br>**권장:** `label` (사용자와 대화 중인 언어로 작성)<br>**선택:** `notification_token` (32자리 16진수) | 새 `waiting` 번호표 발급(또는 해당 세션의 기존 미반납 번호표를 변경 없이 반환) |
 | `acquire` | `project_path`, `session_id`, `ticket_id` | — | `queue.next_ticket_id == ticket_id`이고 Editor가 준비 상태일 때 `active`로 전환 |
 | `release` | `project_path`, `session_id`, `ticket_id` | — | 자신의 `active` 번호표 제거(`ticket.state: "released"`) 후 다음 번호표에 알림 |
 | `cancel` | `project_path`, `session_id`, `ticket_id` | — | 자신의 `waiting` 또는 `active` 번호표 제거(`ticket.state: "canceled"`) 후 다음 번호표에 알림 |
 
 ### `enqueue` 시 세션 메타데이터
 
-매 `enqueue` 호출 전에 현재 런타임/세션 컨텍스트와 호스트가 공식 제공하는 메타데이터 조회 도구·스킬을 확인해(임의의 로컬 사용자 프로필 파일 탐색 금지) `program`, `model`, `reasoning_effort`, `session_name`을 검증합니다. 네 필드를 모두 전송하며, 확인 후에도 알 수 없는 값만 문자열 `Unknown`으로 적습니다. `acquire` 전에 응답 `ticket`의 네 값이 제출한 값과 일치하는지 검증합니다. 기존 클라이언트 호환성을 위해 API는 누락을 허용하며 Editor 창에는 `Unknown`으로 표시됩니다.
+매 `enqueue` 호출 전에 현재 런타임/세션 컨텍스트와 호스트가 공식 제공하는 메타데이터 조회 도구·스킬을 확인해(임의의 로컬 사용자 프로필 파일 탐색 금지) `program`, `model`, `reasoning_effort`, `session_name`을 검증합니다. 네 필드를 모두 전송하며, 확인 후에도 알 수 없는 값만 문자열 `Unknown`으로 적습니다. `acquire` 전에 응답 `ticket`의 네 값이 제출한 값과 일치하는지 검증합니다. 짧은 작업 설명인 `label`은 사용자와 대화하고 있는 언어로 작성합니다. 기존 클라이언트 호환성을 위해 API는 누락을 허용하며 Editor 창에는 `Unknown`으로 표시됩니다.
 
 ## JSON 요청 및 응답 예시
 

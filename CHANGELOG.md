@@ -4,6 +4,12 @@
 
 All notable changes to this package are documented here.
 
+## 0.9.0 - 2026-12-12
+
+- Display the installed package version in `Window > AI Agent Coordination`, check GitHub Releases asynchronously for newer stable versions, and show an English `Update available (vX.Y.Z)` notice with an **Update** button next to the version only when an update is available. Add SemVer and GitHub release parsing unit tests (`PackageUpdateCheckerTests`).
+- Add the repository Git URL to `package.json`, the bundled skill, protocol docs, and README, and guide agents to check for updates once per conversation (best-effort, non-blocking) and ask the user before updating.
+- Strengthen waiting-time guidance so agents use ticket wait time productively instead of idling (for both watcher and polling modes), and instruct agents to write ticket `label` task descriptions in the user's conversation language.
+
 ## 0.8.0 - 2026-12-10
 
 - Migrate agents and custom bridges to `manage_unity_project_tickets` or `ExecuteProjectJson` so every queue command verifies `project_path` and fails closed with `project_mismatch` across multiple open Unity Editors. All public queue mutation paths require `project_path`; do not fall back to legacy v0.7.1 unchecked entry points (`manage_unity_agent_coordination` / `ExecuteJson`).

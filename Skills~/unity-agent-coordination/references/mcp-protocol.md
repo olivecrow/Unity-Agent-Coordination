@@ -17,14 +17,14 @@ Every command must pass `project_path` as the absolute path to the target Unity 
 | Action | API-required inputs | Additional inputs | Behavior |
 | --- | --- | --- | --- |
 | `status` | `project_path` | — | Return current normalized `project_path` and `queue` snapshot |
-| `enqueue` | `project_path`, `session_id` | **Agent-required:** `program`, `model`, `reasoning_effort`, `session_name`<br>**Recommended:** `label`<br>**Optional:** `notification_token` (32-hex) | Issue a new `waiting` ticket (or return the session's existing outstanding ticket unchanged) |
+| `enqueue` | `project_path`, `session_id` | **Agent-required:** `program`, `model`, `reasoning_effort`, `session_name`<br>**Recommended:** `label` (in the user's conversation language)<br>**Optional:** `notification_token` (32-hex) | Issue a new `waiting` ticket (or return the session's existing outstanding ticket unchanged) |
 | `acquire` | `project_path`, `session_id`, `ticket_id` | — | Transition your ticket to `active` when `queue.next_ticket_id == ticket_id` and the Editor is ready |
 | `release` | `project_path`, `session_id`, `ticket_id` | — | Remove your `active` ticket (`ticket.state: "released"`) and notify the next ticket |
 | `cancel` | `project_path`, `session_id`, `ticket_id` | — | Remove your `waiting` or `active` ticket (`ticket.state: "canceled"`) and notify the next ticket |
 
 ### Session metadata on `enqueue`
 
-Before each `enqueue`, check your runtime/session context and official host-provided metadata lookup tools/skills (do not probe arbitrary local profile files) to verify `program`, `model`, `reasoning_effort`, and `session_name`. Send all four fields, using literal `Unknown` only for values that remain unverifiable after checking. Verify all four returned fields in `ticket` before calling `acquire`. For backward compatibility with older clients, the API still accepts omitted metadata fields and displays them as `Unknown` in the Editor window.
+Before each `enqueue`, check your runtime/session context and official host-provided metadata lookup tools/skills (do not probe arbitrary local profile files) to verify `program`, `model`, `reasoning_effort`, and `session_name`. Send all four fields, using literal `Unknown` only for values that remain unverifiable after checking. Verify all four returned fields in `ticket` before calling `acquire`. Write the short task `label` in the same language you are using to converse with the user. For backward compatibility with older clients, the API still accepts omitted metadata fields and displays them as `Unknown` in the Editor window.
 
 ## JSON request and response examples
 

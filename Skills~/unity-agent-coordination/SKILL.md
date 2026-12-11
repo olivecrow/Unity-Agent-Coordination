@@ -77,7 +77,7 @@ Follow these steps in order:
 - Inspect `queue.tickets` for any leftover ticket belonging to your `session_id` from an earlier turn. If one exists, clean it up (`release` or `cancel` if `active`, `cancel` if `waiting`) and verify it is absent from `queue.tickets` before proceeding.
 
 ### 2. Look up session metadata
-- Complete the four-field lookup (`program`, `model`, `reasoning_effort`, `session_name`) and prepare a short task `label` (recommended; optional in the API).
+- Complete the four-field lookup (`program`, `model`, `reasoning_effort`, `session_name`) and prepare a short task `label` (recommended; optional in the API), written in the same language you are using to converse with the user.
 
 ### 3. (Optional) Start the local turn-notification watcher
 - **Skip directly to Step 4 (and poll `status` in Step 5)** unless your environment provides **both** PowerShell 7 (`pwsh`) **and** a background/persistent shell session that lets you read the first stdout line while keeping the process running. Never run this script synchronously, or it will block until timeout before `enqueue`.
@@ -88,7 +88,7 @@ Follow these steps in order:
 - Read the first JSON line (`{"event":"ready","notification_token":"<32-hex>"}`) and save `notification_token` for Step 4.
 
 ### 4. Enqueue and verify returned ticket
-- Call `enqueue` with `project_path`, `session_id`, `label`, all four metadata fields, and (if Step 3 ran) `notification_token`.
+- Call `enqueue` with `project_path`, `session_id`, `label` (written in the user's conversation language), all four metadata fields, and (if Step 3 ran) `notification_token`.
 - Save `ticket.ticket_id`. Verify that the returned `project_path` matches your target project and that `ticket` contains all four submitted metadata values before calling `acquire`.
 - **If metadata differs** (for example, a stale bridge dropped fields or an uncleaned leftover ticket existed for `session_id`): reconcile with `status`, clean up your incorrect ticket if still outstanding, fix the request or bridge (an `enqueue` retry preserves the original ticket's metadata), and draw one replacement. If the replacement still differs, clean up, report the problem, and stop before using the Editor.
 - If `queue.next_ticket_id` already equals your `ticket.ticket_id`, stop the optional watcher (if running) and proceed immediately to `acquire` in Step 5.

@@ -11,7 +11,7 @@ Core와 Editor 어셈블리는 Unity와 기본 .NET API를 사용하며, Windows
 Unity Package Manager에서 Git URL(`Packages/manifest.json`)로 설치하거나 [GitHub Releases](https://github.com/olivecrow/Unity-Agent-Coordination/releases)의 패키지 `.tgz`를 설치하거나, 이 폴더를 `Packages/com.olivecrow.unity-agent-coordination`에 복사해 선언합니다.
 
 ```json
-"com.olivecrow.unity-agent-coordination": "https://github.com/olivecrow/Unity-Agent-Coordination.git#v0.8.0"
+"com.olivecrow.unity-agent-coordination": "https://github.com/olivecrow/Unity-Agent-Coordination.git#v0.9.0"
 ```
 
 로컬 패키지로 설치하는 경우:
